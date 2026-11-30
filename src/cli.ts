@@ -76,6 +76,17 @@ import IdeaOrganizationList from './commands/idea-organization/list';
 import IdeaOrganizationView from './commands/idea-organization/view';
 import IdeaEndorsementList from './commands/idea-endorsement/list';
 import IdeaEndorsementView from './commands/idea-endorsement/view';
+import AutomationCreate from './commands/automation/create';
+import AutomationList from './commands/automation/list';
+import AutomationView from './commands/automation/view';
+import AutomationEdit from './commands/automation/edit';
+import AutomationDelete from './commands/automation/delete';
+import AutomationLogs from './commands/automation/logs';
+import AutomationActionCreate from './commands/automation-action/create';
+import AutomationActionList from './commands/automation-action/list';
+import AutomationActionView from './commands/automation-action/view';
+import AutomationActionEdit from './commands/automation-action/edit';
+import AutomationActionDelete from './commands/automation-action/delete';
 import CustomFieldList from './commands/custom-field/list';
 import CustomFieldView from './commands/custom-field/view';
 import CustomFieldCreate from './commands/custom-field/create';
@@ -161,6 +172,17 @@ const COMMANDS: Record<string, CommandClass> = {
   'idea-organization:view': IdeaOrganizationView,
   'idea-endorsement:list': IdeaEndorsementList,
   'idea-endorsement:view': IdeaEndorsementView,
+  'automation:create': AutomationCreate,
+  'automation:list': AutomationList,
+  'automation:view': AutomationView,
+  'automation:edit': AutomationEdit,
+  'automation:delete': AutomationDelete,
+  'automation:logs': AutomationLogs,
+  'automation-action:create': AutomationActionCreate,
+  'automation-action:list': AutomationActionList,
+  'automation-action:view': AutomationActionView,
+  'automation-action:edit': AutomationActionEdit,
+  'automation-action:delete': AutomationActionDelete,
   'custom-field:list': CustomFieldList,
   'custom-field:view': CustomFieldView,
   'custom-field:create': CustomFieldCreate,
@@ -236,6 +258,8 @@ const TOPICS: Record<string, { description: string; default?: string }> = {
     description:
       'Manage key results with API v3 (requires Enterprise+ capability)',
   },
+  automation: { description: 'Manage automation rules and read-only logs' },
+  'automation-action': { description: 'Manage automation actions' },
   'custom-field': {
     description:
       'Manage custom field definitions (separate from record values)',
