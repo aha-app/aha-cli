@@ -1070,3 +1070,98 @@ If you want to install it locally on your PATH:
 sudo mv dist/aha /usr/local/bin/
 aha --version
 ```
+
+### Automations, actions and logs
+
+Use `automation create/list/view/edit/delete` for rules, `automation-action
+create/list/view/edit/delete` for their actions, and `automation logs <id>` for
+read-only log messages. IDs are numeric strings. Rule creation/listing requires
+an explicit workspace ID or prefix; action creation/listing requires an automation
+ID. These commands use the selected account and its API permissions.
+
+```sh
+aha automation create --workspace DEMO --title "Review ready" --record-type feature --trigger-kind record_created --enabled=false --json
+aha automation list --workspace DEMO --filters '{"eq[enabled]":"false"}' --json
+aha automation view 123 --fields 'default,enabled,trigger_kind,trigger_conditions,logs' --json
+aha automation edit 123 --enabled=false --json
+aha automation-action create --automation 123 --type create_comment --input comment.json --json
+aha automation-action list --automation 123 --per-page 50 --json
+aha automation-action view 456 --json
+aha automation-action edit 456 --input comment-update.json --json
+aha automation logs 123 --filters '{"eq[severity]":"warn"}' --sort created_at --descending --json
+aha automation-action delete 456 --yes --json
+aha automation delete 123 --yes --json
+```
+
+For example, `comment.json` is `{"comment":{"body":"<p>Review this record</p>"}}`;
+`comment-update.json` can contain `{"comment":{"body":"<p>Updated text</p>"}}`.
+Structured input accepts a writable object from a file or `--input -` on stdin,
+without a `record` envelope. HTML is preserved. A rule configuration can include:
+
+```json
+{
+  "name": "Review ready",
+  "project_id": "123",
+  "trigger_record_type": "feature",
+  "trigger_kind": "field_changed",
+  "trigger_field": "name",
+  "change_type": "=",
+  "values": ["Ready"],
+  "enabled": false,
+  "trigger_conditions": [
+    {"field": "progress", "change_type": ">", "values": ["50"]}
+  ]
+}
+```
+
+Published trigger kinds are `field_changed`, `record_created` and
+`delayed_field_changed`. Trigger fields and comparisons depend on the record
+and field type; API validation errors are returned unchanged. Custom field
+triggers/conditions accept `custom_field_definition_id` and
+`field_worksheet_row`. The current published input does not expose a delay
+value or include `custom_table` among its trigger record type choices.
+
+Action configuration uses `field` (update field/related field), `comment`
+(comment/idea admin response), `task`, `requirement`, `document`,
+`custom_table_record`, or `email`, as appropriate for `type`. For example:
+
+```json
+{
+  "automation_id": "123",
+  "type": "create_task",
+  "task": {
+    "type": "task",
+    "name": "Review",
+    "body": "<p>Check the record</p>",
+    "due_date": "next_day",
+    "assigned_to_user": "values",
+    "values": [{"id": "789", "type": "user"}]
+  }
+}
+```
+
+Action edits merge supplied configuration keys with a fresh, complete writable
+configuration because the API replaces action settings. Editing only
+`{"task":{"name":"Renamed"}}` therefore retains the body, due date and
+assignee mode. The API cannot expose existing explicit task assignees or email
+recipients because nested collections are unavailable. Editing those actions
+requires an explicit replacement `values` array (including all recipients to
+keep), or an explicit different `assigned_to_user`/`to` mode. Otherwise the edit
+stops before writing. Arrays such as assignee `values` and custom table `fields` replace
+that array when explicitly supplied. Capped or missing configuration blocks an
+edit before writing. The action type/parent and rule workspace/record type are
+create-only. A rule edit never submits or replaces its actions; use the action
+commands separately. Supplying `trigger_conditions` replaces all conditions;
+`[]` clears them. Omitted booleans and conditions stay untouched.
+
+Integration action types are returned by the API, but its published writable
+schema currently omits `integration_mapping`. This CLI rejects that configuration
+instead of silently dropping it. Existing integrations can be inspected, and
+`resend_to_integration` can be created where the API permits. There is no action
+execution, standalone log view, or log create/delete command. Deleting a rule
+also deletes its actions and logs.
+
+Lists support cursor pagination, field selection, documented filters/sorting,
+and bare-array JSON output; capped embeds and sorted truncation warn on stderr.
+Rule lists support title search. Action configurations and log messages are not
+searchable fields in the current API; use their documented filters instead.
