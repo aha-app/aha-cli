@@ -48,7 +48,11 @@ async function setup(t, handler) {
   return { dir, requests };
 }
 
-function run(dir, args, { input = '', response, confirm, answers } = {}) {
+function run(
+  dir,
+  args,
+  { input = '', response, confirm, answers, subdomain } = {}
+) {
   // Give each subprocess an isolated credential store without touching the user's home.
   const bootstrap = `const credentialHome = process.argv[1]; require('node:os').homedir = () => credentialHome;
     ${
@@ -73,6 +77,7 @@ function run(dir, args, { input = '', response, confirm, answers } = {}) {
     require(${JSON.stringify(cli)});`;
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, ['-e', bootstrap, dir, ...args], {
+      env: { ...process.env, AHA_SUBDOMAIN: subdomain },
       stdio: ['pipe', 'pipe', 'pipe'],
     });
     let stdout = '',

@@ -1,7 +1,6 @@
-import { Netrc } from 'netrc-parser';
-const netrc = new Netrc();
 import { prompt } from 'inquirer';
 import AhaAPI from './api';
+import { readAccounts } from './lib/accounts';
 import { FlagDefinition, Flags } from './lib/flags';
 import { ParsedArgs, parseArgs } from './lib/parse';
 
@@ -87,31 +86,30 @@ abstract class BaseCommand {
       return this._auth;
     }
 
-    const subdomain =
+    const explicit =
       typeof this.flags.subdomain === 'string'
         ? this.flags.subdomain
         : undefined;
+    const subdomain = explicit ?? (process.env.AHA_SUBDOMAIN || undefined);
     let machine;
 
-    netrc.loadSync();
-    const { machines } = netrc;
-    if (subdomain) {
-      machine = machines[subdomain];
-      if (!machine) {
+    const { machines, aliases } = readAccounts();
+    if (subdomain !== undefined) {
+      if (!aliases.includes(subdomain)) {
         throw new Error(
-          `No credentials found for ${subdomain}, use "aha auth:login -s ${subdomain}" to login first`
+          explicit === undefined
+            ? 'AHA_SUBDOMAIN does not match a saved Aha! account. Run "aha auth list" to see aliases or "unset AHA_SUBDOMAIN" to clear the default.'
+            : 'No credentials found for that alias. Run "aha auth list" to see aliases or "aha auth login" to sign in.'
         );
       }
+      machine = machines[subdomain];
     } else {
-      const machineOptions = Object.keys(machines).filter(
-        key => machines[key].type === 'aha'
-      );
-      machine = machines[machineOptions[0]];
+      machine = machines[aliases[0]];
 
-      if (machineOptions.length > 1) {
+      if (aliases.length > 1) {
         if (this.flags.json || !process.stdin.isTTY) {
           throw new Error(
-            'Multiple Aha! accounts are saved. Use --subdomain to select one for noninteractive or JSON output.'
+            'Multiple Aha! accounts are saved. Run "aha auth list" to see aliases. Use --subdomain or set AHA_SUBDOMAIN to select one.'
           );
         }
         ({ machine } = await prompt({
@@ -119,7 +117,7 @@ abstract class BaseCommand {
           name: 'machine',
           message: 'Which Aha! account do you want to use?',
           default: machine,
-          choices: machineOptions.map(key => ({
+          choices: aliases.map(key => ({
             name: key,
             value: machines[key],
           })),

@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import Login from './commands/auth/login';
+import AuthList from './commands/auth/list';
 import Check from './commands/auth/check';
 import Build from './commands/extension/build';
 import Create from './commands/extension/create';
@@ -50,6 +51,7 @@ interface CommandClass {
 
 const COMMANDS: Record<string, CommandClass> = {
   'auth:login': Login,
+  'auth:list': AuthList,
   'auth:check': Check,
   'extension:build': Build,
   'extension:create': Create,
@@ -126,8 +128,8 @@ const TOPICS: Record<string, Topic> = {
   },
   auth: {
     group: 'SETUP',
-    description: 'Sign in and check your connection',
-    examples: ['login', 'check'],
+    description: 'Sign in, list accounts, and check your connection',
+    examples: ['login', 'list', 'check -s acme'],
   },
   extension: {
     group: 'SETUP',

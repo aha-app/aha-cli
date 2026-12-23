@@ -28,6 +28,7 @@ Install the extension into your Aha! account...
 
 <!-- commands -->
 * [`aha auth:check`](#aha-authcheck)
+* [`aha auth list`](#aha-auth-list)
 * [`aha auth:login`](#aha-authlogin)
 * [`aha extension:add-contribution`](#aha-extensionadd-contribution)
 * [`aha extension:build`](#aha-extensionbuild)
@@ -54,6 +55,56 @@ DESCRIPTION
 ```
 
 _See code: [src/commands/auth/check.ts](https://github.com/aha-app/aha-cli/blob/v2.1.0/src/commands/auth/check.ts)_
+
+## `aha auth list`
+
+List locally saved Aha! accounts without signing in or making a network request.
+Use the alias from the first column with `-s` or `--subdomain`, even when the
+alias differs from the hostname.
+
+```sh-session
+$ aha auth list
+ALIAS  URL                                  EMAIL
+acme   https://acme.aha.io                  pat@example.com
+local  https://acme.ahalocalhost.site:3080  pat@example.com
+
+Use -s <alias> to select an account.
+  $ aha todo list -s acme
+
+Set a default account for this shell.
+  $ export AHA_SUBDOMAIN=acme
+```
+
+Set `AHA_SUBDOMAIN` to any saved alias to make it the default for your shell.
+A star marks the default, and the examples show how to override or clear it.
+
+```sh-session
+$ export AHA_SUBDOMAIN=local
+$ aha auth list
+ALIAS    URL                                  EMAIL
+acme     https://acme.aha.io                  pat@example.com
+local *  https://acme.ahalocalhost.site:3080  pat@example.com
+
+* Default account (AHA_SUBDOMAIN)
+
+Override the default for one command.
+  $ aha todo list -s acme
+
+Clear the default account.
+  $ unset AHA_SUBDOMAIN
+```
+
+Here, `aha todo list` uses `local`. An explicit `-s acme` or `--subdomain acme`
+overrides the default for one command. Run `unset AHA_SUBDOMAIN` to clear it.
+An empty value also clears it. If the alias is unknown, commands that need
+credentials fail before contacting an account. You can still list accounts or
+sign in. The default never changes where `aha auth login` saves credentials.
+
+`aha auth:list` is equivalent. For scripts, `aha auth list --json` returns
+an array of objects with `alias`, `url`, and `email`. The star and usage hints
+appear only in the table output. Missing values appear as
+`-` in the table and `null` in JSON. To verify a saved login, run
+`aha auth check -s acme`.
 
 ## `aha auth:login`
 
@@ -282,8 +333,8 @@ and `--record-type` (a v3 record type such as `feature`, `requirement`, `release
 All to-do commands accept `--json`: list returns an array of v3 records, record
 commands return one v3 record, and delete returns `{ "id": "…", "deleted": true }`.
 JSON preserves v3 fields, including overall status and individual assignment states.
-Use `-s <subdomain>` to select an account when multiple accounts are saved; JSON mode
-does not prompt. JSON deletion requires `--yes`.
+Use `-s <alias>` or set `AHA_SUBDOMAIN` when multiple accounts are saved.
+JSON mode does not prompt. JSON deletion requires `--yes`.
 
 Colon-separated commands also work, for example `aha todo:view` and `aha todo:edit`.
 
@@ -298,15 +349,15 @@ requires confirmation or `--yes`. Missing input and API permission/validation er
 return a nonzero exit code; API v3 failures do not trigger a v1 retry.
 
 ```sh
-aha feature create --workspace AK --title 'Improve CLI' --json -s big
-aha feature create --release AK-R-179 --title 'Improve CLI' -s big
-aha feature create --workspace AK -t 'Improve CLI' -b 'Check the examples' -s big
-aha feature list --workspace AK --search CLI --json -s big
-aha feature list --filters '{"eq[status.id]":"123"}' --fields default,status --json -s big
-aha feature view AK-123 --fields default,description,requirements,comments --json -s big
-aha feature edit AK-123 --release AK-R-179 --owner @me -s big
-aha feature edit AK-123 --status 123 --type 456 --start-date 2026-10-30 -s big
-aha feature delete AK-123 --yes --json -s big
+aha feature create --workspace AK --title 'Improve CLI' --json -s acme
+aha feature create --release AK-R-179 --title 'Improve CLI' -s acme
+aha feature create --workspace AK -t 'Improve CLI' -b 'Check the examples' -s acme
+aha feature list --workspace AK --search CLI --json -s acme
+aha feature list --filters '{"eq[status.id]":"123"}' --fields default,status --json -s acme
+aha feature view AK-123 --fields default,description,requirements,comments --json -s acme
+aha feature edit AK-123 --release AK-R-179 --owner @me -s acme
+aha feature edit AK-123 --status 123 --type 456 --start-date 2026-10-30 -s acme
+aha feature delete AK-123 --yes --json -s acme
 ```
 
 Creation requires a title and exactly one workspace or release. A workspace
@@ -326,7 +377,7 @@ Use JSON `null` to clear nullable dates/associations.
 
 ```sh
 printf '%s' '{"description":"<p>Details</p>","initial_estimate":5,"remaining_estimate":3,"tags":[{"name":"CLI"}],"goals":[{"reference_num":"AK-G-1"}],"key_results":[{"reference_num":"AK-KR-1"}],"custom_fields":{"your_field_key":"value"}}' |
-  aha feature edit AK-123 --input - --json -s big
+  aha feature edit AK-123 --input - --json -s acme
 ```
 
 JSON input also exposes detailed estimates/work done, duration/progress/estimate

@@ -1,6 +1,12 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { readFile, readdir, unlink } = require('node:fs/promises');
+const {
+  mkdir,
+  readFile,
+  readdir,
+  unlink,
+  writeFile,
+} = require('node:fs/promises');
 const { join } = require('node:path');
 const { setup, run } = require('./helpers.cjs');
 
@@ -221,7 +227,216 @@ test('create failures return an error without success output or a retry', async 
   assert.equal(requests.length, 2);
 });
 
-test('API key login verifies and saves credentials without printing the key', async t => {
+test('auth list shows saved aliases offline with a usable example', async t => {
+  const { dir, requests } = await setup(t);
+  const file = join(dir, '.netrc');
+  const contents = await readFile(file, 'utf8');
+  const origin = contents.match(/url (\S+)/)[1];
+  const result = await run(dir, ['auth', 'list']);
+  assert.equal(result.code, 0, result.stderr);
+  assert.equal(result.stderr, '');
+  const [header, row, ...footer] = result.stdout.trimEnd().split('\n');
+  assert.deepEqual(header.split(/ +/), ['ALIAS', 'URL', 'EMAIL']);
+  assert.deepEqual(row.split(/ +/), ['local', origin, '-']);
+  assert.equal(row.indexOf(origin), header.indexOf('URL'));
+  assert.deepEqual(footer, [
+    '',
+    'Use -s <alias> to select an account.',
+    '  $ aha todo list -s local',
+    '',
+    'Set a default account for this shell.',
+    '  $ export AHA_SUBDOMAIN=local',
+  ]);
+  assert.deepEqual(await run(dir, ['auth:list']), result);
+  assert.match((await run(dir, ['auth'])).stdout, /^  list +List saved/m);
+  assert.equal(await readFile(file, 'utf8'), contents);
+  assert.equal(requests.length, 0);
+});
+
+test('auth list exposes only alias, instance origin and email in both formats', async t => {
+  const { dir, requests } = await setup(t);
+  const file = join(dir, '.netrc');
+  const contents = `machine zed
+  type aha
+  token hidden-token
+  email pat@example.test
+  url https://hidden-user:hidden-pass@host.test:3080/hidden-path?hidden-query#hidden-fragment
+machine hidden-other
+  login hidden-login
+  password hidden-password
+machine acme
+  type aha
+  token hidden-key
+  password hidden-pass
+  email pat@example.test
+  url https://host.test:3080
+machine broken
+  type aha
+  url https://hidden-invalid:bad-port
+machine unsafe
+  type aha
+  url file:///hidden-file
+`;
+  await writeFile(file, contents);
+  const table = await run(dir, ['auth', 'list']);
+  const json = await run(dir, ['auth:list', '--json']);
+  for (const result of [table, json]) {
+    assert.equal(result.code, 0, result.stderr);
+    assert.equal(result.stderr, '');
+    assert.doesNotMatch(result.stdout, /hidden/);
+  }
+  const url = 'https://host.test:3080';
+  const email = 'pat@example.test';
+  assert.deepEqual(JSON.parse(json.stdout), [
+    { alias: 'acme', url, email },
+    { alias: 'broken', url: null, email: null },
+    { alias: 'unsafe', url: null, email: null },
+    { alias: 'zed', url, email },
+  ]);
+  assert.deepEqual(
+    table.stdout
+      .split('\n')
+      .slice(1, 5)
+      .map(row => row.split(/ +/)),
+    [
+      ['acme', url, email],
+      ['broken', '-', '-'],
+      ['unsafe', '-', '-'],
+      ['zed', url, email],
+    ]
+  );
+  assert.match(table.stdout, /^  \$ aha todo list -s acme$/m);
+  assert.match(table.stdout, /  \$ export AHA_SUBDOMAIN=acme\n$/);
+  assert.equal(await readFile(file, 'utf8'), contents);
+  assert.equal(requests.length, 0);
+});
+
+test('auth list marks the environment default only in the human table', async t => {
+  const { dir, requests } = await setup(t);
+  const file = join(dir, '.netrc');
+  const contents =
+    (await readFile(file, 'utf8')) +
+    'machine acme\n  type aha\n  token other-key\n  url https://acme.example.test\n';
+  await writeFile(file, contents);
+  const options = { subdomain: 'local' };
+  const table = await run(dir, ['auth', 'list'], options);
+  assert.equal(table.code, 0, table.stderr);
+  assert.match(table.stdout, /^acme +https:\/\/acme\.example\.test/m);
+  assert.match(table.stdout, /^local \* +http:\/\/127\.0\.0\.1:/m);
+  assert.deepEqual(table.stdout.trimEnd().split('\n').slice(3), [
+    '',
+    '* Default account (AHA_SUBDOMAIN)',
+    '',
+    'Override the default for one command.',
+    '  $ aha todo list -s acme',
+    '',
+    'Clear the default account.',
+    '  $ unset AHA_SUBDOMAIN',
+  ]);
+  const first = await run(dir, ['auth', 'list'], { subdomain: 'acme' });
+  assert.match(first.stdout, /^  \$ aha todo list -s local$/m);
+  const args = ['auth:list', '--json'];
+  const json = await run(dir, args, options);
+  assert.deepEqual(json, await run(dir, args));
+  assert.deepEqual(
+    JSON.parse(json.stdout).map(row => row.alias),
+    ['acme', 'local']
+  );
+  const unknown = await run(dir, ['auth', 'list'], { subdomain: 'missing' });
+  assert.deepEqual(unknown, await run(dir, ['auth', 'list']));
+  assert.equal(await readFile(file, 'utf8'), contents);
+  assert.equal(requests.length, 0);
+});
+
+test('auth list quotes shell examples and avoids suggesting a redundant override', async t => {
+  const { dir } = await setup(t);
+  await writeFile(join(dir, '.netrc'), 'machine qa$team\n  type aha\n');
+  const table = await run(dir, ['auth', 'list']);
+  assert.match(table.stdout, /^  \$ aha todo list -s 'qa\$team'$/m);
+  assert.match(table.stdout, /^  \$ export AHA_SUBDOMAIN='qa\$team'$/m);
+  const selected = await run(dir, ['auth', 'list'], { subdomain: 'qa$team' });
+  assert.doesNotMatch(selected.stdout, /Override|export/);
+  assert.match(selected.stdout, /^  \$ unset AHA_SUBDOMAIN$/m);
+});
+
+test('saved-account commands use AHA_SUBDOMAIN unless a flag overrides it', async t => {
+  const { dir, requests } = await setup(t);
+  const file = join(dir, '.netrc');
+  const local = await readFile(file, 'utf8');
+  const other = local
+    .replace('machine local', 'machine other')
+    .replace('test-key', 'other-key');
+  await writeFile(file, local + other);
+  const options = { subdomain: 'other' };
+  for (const [args, token] of [
+    [['auth', 'check'], 'other-key'],
+    [['feature', 'view', 'CLI-12', '--json'], 'other-key'],
+    [['auth:check', '-s', 'local'], 'test-key'],
+    [['feature:view', 'CLI-12', '--subdomain=local'], 'test-key'],
+  ]) {
+    const result = await run(dir, args, options);
+    assert.equal(result.code, 0, result.stderr);
+    assert.equal(requests.at(-1).auth, 'Bearer ' + token);
+  }
+  assert.equal(requests.length, 4);
+  const empty = await run(dir, ['auth', 'check'], { subdomain: '' });
+  assert.equal(empty.code, 1);
+  assert.match(empty.stderr, /Multiple Aha! accounts/);
+  assert.equal(requests.length, 4);
+});
+
+test('unknown defaults never fall back to the only account or unrelated credentials', async t => {
+  const { dir, requests } = await setup(t);
+  const file = join(dir, '.netrc');
+  const local = await readFile(file, 'utf8');
+  await writeFile(
+    file,
+    local +
+      local
+        .replace('machine local', 'machine unrelated')
+        .replace('type aha', 'type other')
+  );
+  for (const subdomain of ['missing', 'unrelated']) {
+    const result = await run(dir, ['todo', 'list', '--json'], { subdomain });
+    assert.equal(result.code, 1);
+    assert.equal(result.stdout, '');
+    assert.match(result.stderr, /aha auth list/);
+    assert.match(result.stderr, /unset AHA_SUBDOMAIN/);
+  }
+  assert.equal(requests.length, 0);
+  const override = await run(dir, ['auth', 'check', '-s', 'local'], {
+    subdomain: 'missing',
+  });
+  assert.equal(override.code, 0, override.stderr);
+  assert.equal(requests.length, 1);
+});
+
+test('auth list handles missing or unrelated credentials and reports read errors', async t => {
+  const { dir, requests } = await setup(t);
+  const file = join(dir, '.netrc');
+  await writeFile(file, 'machine unrelated login other password hidden\n');
+  for (const missing of [false, true]) {
+    if (missing) await unlink(file);
+    assert.deepEqual(await run(dir, ['auth', 'list']), {
+      code: 0,
+      stdout: 'No saved Aha! accounts. Run aha auth login to add one.\n',
+      stderr: '',
+    });
+    assert.deepEqual(await run(dir, ['auth', 'list', '--json']), {
+      code: 0,
+      stdout: '[]\n',
+      stderr: '',
+    });
+  }
+  await mkdir(file);
+  const error = await run(dir, ['auth', 'list', '--json']);
+  assert.equal(error.code, 1);
+  assert.equal(error.stdout, '');
+  assert.match(error.stderr, /Could not read the Aha! credential file/);
+  assert.equal(requests.length, 0);
+});
+
+test('API key login ignores AHA_SUBDOMAIN and saves credentials without printing the key', async t => {
   const { dir } = await setup(t);
   const result = await run(
     dir,
@@ -233,6 +448,7 @@ test('API key login verifies and saves credentials without printing the key', as
       'https://new-account.ahalocalhost.com:3080/',
     ],
     {
+      subdomain: 'local',
       input: 'secret-test-key\n',
       response: { body: { user: { email: 'me@example.test' } } },
     }
@@ -244,6 +460,8 @@ test('API key login verifies and saves credentials without printing the key', as
   );
   assert.doesNotMatch(result.stdout + result.stderr, /secret-test-key/);
   const saved = await readFile(join(dir, '.netrc'), 'utf8');
+  assert.match(saved, /machine new-account\s/);
+  assert.match(saved, /machine local\s+type aha\s+token test-key/);
   assert.match(saved, /token secret-test-key/);
   assert.match(saved, /url https:\/\/new-account.ahalocalhost.com:3080/);
 });
