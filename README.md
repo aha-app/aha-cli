@@ -2,7 +2,7 @@
 
 Command line interface for working with [Aha!](https://www.aha.io).
 
-Currently supported commands are for creating and managing extensions, to-dos, and features.
+Run `aha` to explore the available commands by topic.
 
 <!-- toc -->
 * [aha-cli](#aha-cli)
@@ -36,7 +36,7 @@ Install the extension into your Aha! account...
 * [`aha extension:tail`](#aha-extensiontail)
 * [`aha extension:uninstall`](#aha-extensionuninstall)
 * [`aha extension:watch`](#aha-extensionwatch)
-* [`aha help [COMMANDS]`](#aha-help-commands)
+* [`aha help`](#aha-help)
 
 ## `aha auth:check`
 
@@ -198,25 +198,18 @@ DESCRIPTION
 
 _See code: [src/commands/extension/watch.ts](https://github.com/aha-app/aha-cli/blob/v2.1.0/src/commands/extension/watch.ts)_
 
-## `aha help [COMMANDS]`
+## `aha help`
 
-Display help for aha.
+Run `aha`, `aha help`, `aha -h`, or `aha --help` for the same overview.
+You can explore help before signing in.
 
-```
-USAGE
-  $ aha help [COMMANDS] [-n]
+| To see | Run |
+| --- | --- |
+| All topics grouped by task | `aha` |
+| Actions for to-dos | `aha todo` or `aha todo --help` |
+| Usage and flags for listing to-dos | `aha todo list --help` |
 
-ARGUMENTS
-  COMMANDS  Command to show help for.
-
-FLAGS
-  -n, --nested-commands  Include all nested commands in the output.
-
-DESCRIPTION
-  Display help for aha.
-```
-
-_See code: [@oclif/plugin-help](https://github.com/oclif/plugin-help/blob/v5.2.7/src/commands/help.ts)_
+Colon aliases such as `aha todo:list --help` work too.
 <!-- commandsstop -->
 
 # Aha! app commands

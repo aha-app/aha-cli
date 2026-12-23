@@ -16,7 +16,7 @@ import {
 
 export default class TodoCreate extends BaseCommand {
   static description =
-    'Create a to-do (defaults to My work, assigned to yourself)';
+    'Create a to-do\nBy default, the to-do appears in My work and is assigned to you.';
 
   static flags = {
     ...todoFlags,

@@ -37,6 +37,7 @@ import ReleaseEdit from './commands/release/edit';
 import ReleaseDelete from './commands/release/delete';
 import BaseCommand from './base';
 import { FlagDefinition } from './lib/flags';
+import { formatHelpRows } from './lib/help';
 
 const VERSION = '3.0.0';
 
@@ -57,12 +58,12 @@ const COMMANDS: Record<string, CommandClass> = {
   'extension:uninstall': Uninstall,
   'extension:watch': Watch,
   'extension:add-contribution': AddContribution,
-  'todo:create': TodoCreate,
   'todo:list': TodoList,
+  'todo:view': TodoView,
+  'todo:create': TodoCreate,
+  'todo:edit': TodoEdit,
   'todo:complete': TodoComplete,
   'todo:reopen': TodoReopen,
-  'todo:view': TodoView,
-  'todo:edit': TodoEdit,
   'todo:delete': TodoDelete,
   'requirement:create': RequirementCreate,
   'requirement:list': RequirementList,
@@ -86,14 +87,53 @@ const COMMANDS: Record<string, CommandClass> = {
   'feature:delete': FeatureDelete,
 };
 
-const TOPICS: Record<string, { description: string; default?: string }> = {
-  auth: { description: 'Authenticate to Aha!' },
-  extension: { description: 'Manage extensions' },
-  todo: { description: 'Manage to-dos' },
-  requirement: { description: 'Manage requirements with API v3' },
-  release: { description: 'Manage releases with API v3' },
-  epic: { description: 'Manage epics with API v3' },
-  feature: { description: 'Manage features with API v3' },
+interface Topic {
+  group: string;
+  description: string;
+  examples: string[];
+  default?: string;
+}
+
+const TOPICS: Record<string, Topic> = {
+  todo: {
+    group: 'WORK ITEMS',
+    description: 'Manage your to-dos',
+    examples: [
+      'list',
+      'list --state completed',
+      'create --title "Review release notes"',
+    ],
+  },
+  feature: {
+    group: 'WORK ITEMS',
+    description: 'Manage features',
+    examples: ['list --workspace DEMO', 'view DEMO-123'],
+  },
+  requirement: {
+    group: 'WORK ITEMS',
+    description: 'Manage requirements within features',
+    examples: ['list --feature DEMO-123', 'view DEMO-123-1'],
+  },
+  epic: {
+    group: 'PLANNING',
+    description: 'Manage epics',
+    examples: ['list --workspace DEMO'],
+  },
+  release: {
+    group: 'PLANNING',
+    description: 'Manage releases and parking lots',
+    examples: ['list --workspace DEMO'],
+  },
+  auth: {
+    group: 'SETUP AND EXTENSIONS',
+    description: 'Sign in and check your connection',
+    examples: ['login', 'check'],
+  },
+  extension: {
+    group: 'SETUP AND EXTENSIONS',
+    description: 'Build, install, and manage extensions',
+    examples: ['create', 'build'],
+  },
 };
 
 function resolveCommand(
@@ -113,38 +153,65 @@ function resolveCommand(
 }
 
 function printHelp() {
-  console.log(`Aha! CLI v${VERSION}
+  console.log(`Manage Aha! records and extensions from your terminal.
 
 USAGE
-  $ aha <command> [flags]
+  aha <topic> <action> [flags]`);
 
-TOPICS`);
-  for (const [name, topic] of Object.entries(TOPICS)) {
-    console.log(`  ${name.padEnd(16)} ${topic.description}`);
+  const topics = Object.entries(TOPICS);
+  const width = Math.max(...topics.map(([name]) => name.length));
+  for (const group of new Set(topics.map(([, topic]) => topic.group))) {
+    console.log(`\n${group}`);
+    console.log(
+      formatHelpRows(
+        topics
+          .filter(([, topic]) => topic.group === group)
+          .map(([name, topic]) => [name, topic.description]),
+        width
+      )
+    );
   }
-  console.log(`\nCOMMANDS`);
-  for (const [name, cmd] of Object.entries(COMMANDS)) {
-    // Only use first line of description in the list
-    const desc = (cmd.description || '').split('\n')[0];
-    console.log(`  ${name.replace(/:/g, ' ').padEnd(30)} ${desc}`);
-  }
-  console.log(
-    `\nRun "aha <command> --help" for more information about a command.\nColon-separated commands (e.g. "aha auth:login") are also supported.`
-  );
+
+  console.log(`
+FLAGS
+  -h, --help      Show help
+  -v, --version   Show the installed version
+
+EXAMPLES
+  $ aha todo list
+  $ aha feature view DEMO-123
+
+LEARN MORE
+  aha feature --help        List feature actions
+  aha feature list --help   Show flags for listing features`);
 }
 
 function printTopicHelp(topicName: string) {
   const topic = TOPICS[topicName];
-  if (!topic) return;
-
-  console.log(`${topic.description}\n`);
-  console.log('COMMANDS');
-  for (const [name, cmd] of Object.entries(COMMANDS)) {
-    if (name.startsWith(topicName + ':')) {
-      const desc = (cmd.description || '').split('\n')[0];
-      console.log(`  ${name.replace(/:/g, ' ').padEnd(30)} ${desc}`);
+  const prefix = topicName + ':';
+  const actions: [string, string][] = [];
+  for (const [id, command] of Object.entries(COMMANDS)) {
+    if (id.startsWith(prefix)) {
+      actions.push([
+        id.slice(prefix.length),
+        command.description.split('\n')[0],
+      ]);
     }
   }
+
+  console.log(`${topic.description}.
+
+USAGE
+  aha ${topicName} <action> [flags]
+
+COMMANDS`);
+  console.log(formatHelpRows(actions));
+  console.log('\nEXAMPLES');
+  for (const example of topic.examples) {
+    console.log(`  $ aha ${topicName} ${example}`);
+  }
+  console.log(`\nLEARN MORE
+  aha ${topicName} <action> --help   Show usage and flags for an action`);
 }
 
 function printCommandHelp(commandId: string, CommandClass: CommandClass) {
@@ -176,11 +243,9 @@ async function main() {
   const argv = process.argv.slice(2);
 
   // Handle --version
-  if (argv.length === 0 || argv[0] === '--version' || argv[0] === '-v') {
-    if (argv[0] === '--version' || argv[0] === '-v') {
-      console.log(VERSION);
-      return;
-    }
+  if (argv[0] === '--version' || argv[0] === '-v') {
+    console.log(VERSION);
+    return;
   }
 
   // Handle top-level --help or no args

@@ -4,7 +4,7 @@ import { Flags } from '../../lib/flags';
 import { fetchTodo, todoFlags, todoIdentifier } from '../../lib/todo-api';
 
 export default class TodoDelete extends BaseCommand {
-  static description = 'Delete the entire to-do, including all assignments';
+  static description = 'Delete a to-do and all its assignments';
   static args = '<id-or-reference>';
   static flags = {
     ...todoFlags,
