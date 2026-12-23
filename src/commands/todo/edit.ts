@@ -15,7 +15,7 @@ import {
 } from '../../lib/todo-fields';
 
 export default class TodoEdit extends BaseCommand {
-  static description = 'Edit a to-do and its assignments or parent record';
+  static description = 'Edit a to-do, its assignments, or its parent';
   static args = '<id-or-reference>';
   static flags = {
     ...todoFlags,

@@ -1,6 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { readFile } = require('node:fs/promises');
+const { readFile, readdir, unlink } = require('node:fs/promises');
 const { join } = require('node:path');
 const { setup, run } = require('./helpers.cjs');
 
@@ -52,6 +52,97 @@ test('colon-separated create supports a minimal to-do', async t => {
     description: '<p></p>',
     assigned_to: [{ id: '1234567890123456789', type: 'user' }],
   });
+});
+
+test('top-level help groups each topic once and works without credentials', async t => {
+  const { dir, requests } = await setup(t);
+  const overview = await run(dir, []);
+  assert.equal(overview.code, 0, overview.stderr);
+  assert.equal(overview.stderr, '');
+  const { stdout } = overview;
+  assert.match(stdout, /aha <topic> <action> \[flags\]/);
+  assert.deepEqual(stdout.match(/^[A-Z ]+$/gm), [
+    'USAGE',
+    'PLANS',
+    'WORK',
+    'SETUP',
+    'FLAGS',
+    'EXAMPLES',
+    'LEARN MORE',
+  ]);
+  assert.match(stdout, /PLANS\n  release .+\n  epic /);
+  assert.match(stdout, /WORK\n  feature .+\n  requirement .+\n  todo /);
+  assert.match(stdout, /SETUP\n  auth .+\n  extension /);
+  assert.match(stdout, /EXAMPLES\n  \$ aha todo list/);
+  assert.match(stdout, /aha feature --help/);
+  assert.match(stdout, /aha feature list --help/);
+  assert.doesNotMatch(stdout, /\x1b|^COMMANDS$|API v3|cursor pages/m);
+
+  const topics = [...stdout.matchAll(/^  ([a-z-]+)( {2,})\S/gm)];
+  const entries = await readdir(join(__dirname, '../src/commands'), {
+    withFileTypes: true,
+  });
+  const expected = entries
+    .filter(entry => entry.isDirectory())
+    .map(entry => entry.name);
+  assert.deepEqual(topics.map(match => match[1]).sort(), expected.sort());
+  assert.equal(new Set(topics.map(match => match[0].length)).size, 1);
+
+  await unlink(join(dir, '.netrc'));
+  for (const args of [[], ['help'], ['-h'], ['--help']]) {
+    assert.deepEqual(await run(dir, args), overview);
+  }
+  assert.equal(requests.length, 0);
+});
+
+test('topic help lists actions and leads to the same flags through both aliases', async t => {
+  const { dir, requests } = await setup(t);
+  const todo = await run(dir, ['todo']);
+  assert.equal(todo.code, 0, todo.stderr);
+  assert.deepEqual(await run(dir, ['todo', '--help']), todo);
+  assert.match(todo.stdout, /aha todo <action> \[flags\]/);
+  assert.match(todo.stdout, /\$ aha todo list --state completed/);
+  assert.match(todo.stdout, /aha todo <action> --help/);
+
+  for (const topic of ['todo', 'feature']) {
+    const help = topic === 'todo' ? todo : await run(dir, [topic, '--help']);
+    assert.equal(help.code, 0, help.stderr);
+    const actions = [...help.stdout.matchAll(/^  ([a-z-]+) {2,}/gm)];
+    const files = await readdir(join(__dirname, '../src/commands', topic));
+    assert.deepEqual(
+      actions.map(match => match[1] + '.ts').sort(),
+      files.filter(file => file.endsWith('.ts')).sort()
+    );
+  }
+
+  const list = await run(dir, ['feature', 'list', '--help']);
+  assert.equal(list.code, 0, list.stderr);
+  assert.match(list.stdout, /aha feature list \[flags\]/);
+  assert.match(list.stdout, /--workspace=<value>/);
+  assert.match(list.stdout, /--json/);
+  assert.deepEqual(await run(dir, ['feature:list', '--help']), list);
+  assert.equal(requests.length, 0);
+});
+
+test('long help labels and wrapped descriptions share one column at 80 columns', () => {
+  const { formatHelpRows } = require('../lib/lib/help');
+  const rows = formatHelpRows(
+    [
+      ['todo', 'Manage your to-dos'],
+      [
+        'custom-field-option',
+        'Manage the available choices for a field used across multiple workspaces',
+      ],
+    ],
+    undefined,
+    80
+  );
+  const [short, long, continuation] = rows.split('\n');
+  const column = short.indexOf('Manage');
+  assert.equal(column, '  custom-field-option  '.length);
+  assert.equal(long.indexOf('Manage'), column);
+  assert.equal(continuation.search(/\S/), column);
+  assert.ok(rows.split('\n').every(line => line.length <= 80));
 });
 
 test('existing auth and extension commands support both formats and identical help', async t => {
