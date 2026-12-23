@@ -95,8 +95,28 @@ interface Topic {
 }
 
 const TOPICS: Record<string, Topic> = {
+  release: {
+    group: 'PLANS',
+    description: 'Manage releases and parking lots',
+    examples: ['list --workspace DEMO'],
+  },
+  epic: {
+    group: 'PLANS',
+    description: 'Manage epics',
+    examples: ['list --workspace DEMO'],
+  },
+  feature: {
+    group: 'WORK',
+    description: 'Manage features',
+    examples: ['list --workspace DEMO', 'view DEMO-123'],
+  },
+  requirement: {
+    group: 'WORK',
+    description: 'Manage requirements',
+    examples: ['list --feature DEMO-123', 'view DEMO-123-1'],
+  },
   todo: {
-    group: 'WORK ITEMS',
+    group: 'WORK',
     description: 'Manage your to-dos',
     examples: [
       'list',
@@ -104,33 +124,13 @@ const TOPICS: Record<string, Topic> = {
       'create --title "Review release notes"',
     ],
   },
-  feature: {
-    group: 'WORK ITEMS',
-    description: 'Manage features',
-    examples: ['list --workspace DEMO', 'view DEMO-123'],
-  },
-  requirement: {
-    group: 'WORK ITEMS',
-    description: 'Manage requirements within features',
-    examples: ['list --feature DEMO-123', 'view DEMO-123-1'],
-  },
-  epic: {
-    group: 'PLANNING',
-    description: 'Manage epics',
-    examples: ['list --workspace DEMO'],
-  },
-  release: {
-    group: 'PLANNING',
-    description: 'Manage releases and parking lots',
-    examples: ['list --workspace DEMO'],
-  },
   auth: {
-    group: 'SETUP AND EXTENSIONS',
+    group: 'SETUP',
     description: 'Sign in and check your connection',
     examples: ['login', 'check'],
   },
   extension: {
-    group: 'SETUP AND EXTENSIONS',
+    group: 'SETUP',
     description: 'Build, install, and manage extensions',
     examples: ['create', 'build'],
   },

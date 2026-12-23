@@ -61,9 +61,18 @@ test('top-level help groups each topic once and works without credentials', asyn
   assert.equal(overview.stderr, '');
   const { stdout } = overview;
   assert.match(stdout, /aha <topic> <action> \[flags\]/);
-  assert.match(stdout, /WORK ITEMS\n  todo\s/);
-  assert.match(stdout, /PLANNING\n  epic\s/);
-  assert.match(stdout, /SETUP AND EXTENSIONS\n  auth\s/);
+  assert.deepEqual(stdout.match(/^[A-Z ]+$/gm), [
+    'USAGE',
+    'PLANS',
+    'WORK',
+    'SETUP',
+    'FLAGS',
+    'EXAMPLES',
+    'LEARN MORE',
+  ]);
+  assert.match(stdout, /PLANS\n  release .+\n  epic /);
+  assert.match(stdout, /WORK\n  feature .+\n  requirement .+\n  todo /);
+  assert.match(stdout, /SETUP\n  auth .+\n  extension /);
   assert.match(stdout, /EXAMPLES\n  \$ aha todo list/);
   assert.match(stdout, /aha feature --help/);
   assert.match(stdout, /aha feature list --help/);
