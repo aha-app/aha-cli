@@ -45,7 +45,9 @@ full result. Preserve embedded collection `has_more` markers in returned records
 ## Input and scripting
 
 - Support `-s`/`--subdomain` and `--json`. Scripts/JSON mode must never prompt.
-  Require an explicit account when several are saved in noninteractive mode.
+  For saved credentials, prefer an explicit `-s`/`--subdomain` over
+  `AHA_SUBDOMAIN`. Require one of these when several accounts are saved in
+  noninteractive mode. Use the shared account selection in `BaseCommand`.
 - Interactive creates may prompt for a missing title through `promptForTitle`.
   Resource parents and other required context must still be explicit. JSON input
   is intentional structured input, so missing required fields are errors.

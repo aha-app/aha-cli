@@ -177,6 +177,7 @@ test('noninteractive feature commands require an account when several are saved,
   const result = await run(dir, ['feature', 'view', 'CLI-12']);
   assert.equal(result.code, 1);
   assert.match(result.stderr, /--subdomain/);
+  assert.match(result.stderr, /aha auth list/);
   assert.equal(result.stdout, '');
   assert.equal(requests.length, 0);
 });

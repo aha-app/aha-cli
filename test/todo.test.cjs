@@ -462,6 +462,7 @@ test('JSON mode requires an explicit account when several accounts are saved', a
   const result = await run(dir, ['todo', 'list', '--json']);
   assert.equal(result.code, 1);
   assert.match(result.stderr, /Use --subdomain/);
+  assert.match(result.stderr, /aha auth list/);
   assert.equal(result.stdout, '');
   assert.equal(requests.length, 0);
 });
